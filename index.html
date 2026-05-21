@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>内容体检器</title>
+  <style>
+    :root {
+      --text: #1a1a1a;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --card: #f9fafb;
+      --button: #000000;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --focus: rgba(0, 0, 0, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #ffffff;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    .page {
+      width: min(920px, 100%);
+      margin: 0 auto;
+      padding: 32px 20px 56px;
+    }
+
+    .top {
+      padding: 10px 0 24px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 7vw, 44px);
+      line-height: 1.1;
+      letter-spacing: 0;
+      font-weight: 750;
+    }
+
+    .tagline {
+      margin: 0;
+      color: #3f3f46;
+      font-size: 17px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 28px;
+      align-items: start;
+      padding-top: 28px;
+    }
+
+    .panel-title {
+      margin: 0 0 14px;
+      font-size: 18px;
+      line-height: 1.35;
+      font-weight: 700;
+    }
+
+    .form {
+      display: grid;
+      gap: 16px;
+      position: sticky;
+      top: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+    }
+
+    label {
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .required {
+      color: var(--red);
+      margin-left: 2px;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--text);
+      background: #ffffff;
+      outline: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    input {
+      min-height: 46px;
+      padding: 0 13px;
+    }
+
+    textarea {
+      min-height: 112px;
+      padding: 12px 13px;
+      resize: vertical;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: #8a8a8a;
+      box-shadow: 0 0 0 4px var(--focus);
+    }
+
+    ::placeholder {
+      color: #a1a1aa;
+    }
+
+    .error {
+      min-height: 20px;
+      color: var(--red);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .primary {
+      min-height: 48px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 20px;
+      background: var(--button);
+      color: #ffffff;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .primary:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary:disabled {
+      cursor: not-allowed;
+      opacity: 0.62;
+      transform: none;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-top-color: #ffffff;
+      border-radius: 999px;
+      animation: spin 800ms linear infinite;
+      display: none;
+    }
+
+    .primary.loading .spinner {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .status-line {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .report {
+      display: grid;
+      gap: 14px;
+    }
+
+    .empty {
+      min-height: 156px;
+      display: grid;
+      place-items: center;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      background: #ffffff;
+      text-align: center;
+      padding: 22px;
+    }
+
+    .cards {
+      display: grid;
+      gap: 14px;
+    }
+
+    .check-card,
+    .summary-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(10px);
+      max-height: 0;
+      transition: opacity 220ms ease, transform 220ms ease, max-height 260ms ease;
+    }
+
+    .check-card.visible,
+    .summary-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+      max-height: 1600px;
+    }
+
+    .card-head {
+      min-height: 58px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #ffffff;
+    }
+
+    .card-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 750;
+      line-height: 1.35;
+    }
+
+    .lamp {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      background: #f4f4f5;
+      border: 1px solid var(--line);
+    }
+
+    .lamp.green {
+      color: var(--green);
+      background: rgba(34, 197, 94, 0.1);
+      border-color: rgba(34, 197, 94, 0.25);
+    }
+
+    .lamp.yellow {
+      color: var(--yellow);
+      background: rgba(234, 179, 8, 0.12);
+      border-color: rgba(234, 179, 8, 0.25);
+    }
+
+    .lamp.red {
+      color: var(--red);
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+
+    .card-body {
+      padding: 16px;
+      font-size: 16px;
+      line-height: 1.75;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+    }
+
+    .card-body p {
+      margin: 0 0 12px;
+    }
+
+    .card-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .card-body strong {
+      font-weight: 750;
+    }
+
+    .card-body ul {
+      margin: 8px 0 12px;
+      padding-left: 1.25em;
+    }
+
+    .card-body li {
+      margin: 3px 0;
+    }
+
+    .typing {
+      display: inline-block;
+      width: 7px;
+      height: 1.1em;
+      margin-left: 2px;
+      vertical-align: -0.16em;
+      background: #27272a;
+      animation: blink 880ms steps(2, start) infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0;
+      }
+    }
+
+    .summary-card {
+      background: #ffffff;
+    }
+
+    .summary-card .card-head {
+      background: #111111;
+      color: #ffffff;
+      border-bottom-color: #111111;
+    }
+
+    .summary-card .card-body {
+      background: #ffffff;
+    }
+
+    @media (max-width: 760px) {
+      .page {
+        padding: 24px 16px 42px;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+
+      .form {
+        position: static;
+      }
+
+      .primary {
+        width: 100%;
+      }
+
+      .actions {
+        align-items: stretch;
+      }
+
+      .status-line {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <h1>内容体检器</h1>
+      <p class="tagline">动笔前，先做个体检</p>
+    </header>
+
+    <section class="layout" aria-label="内容体检">
+      <form class="form" id="checkForm" novalidate>
+        <h2 class="panel-title">输入</h2>
+
+        <div class="field">
+          <label for="topic">你的选题是什么<span class="required">*</span></label>
+          <input id="topic" name="topic" type="text" autocomplete="off" placeholder="比如“用AI工具帮家人辟谣”" required>
+        </div>
+
+        <div class="field">
+          <label for="angle">你准备从什么角度切<span class="required">*</span></label>
+          <textarea id="angle" name="angle" placeholder="比如“写一个产品教程，介绍工具功能和使用步骤”" required></textarea>
+        </div>
+
+        <div class="field">
+          <label for="outline">大纲或结构（可选）</label>
+          <textarea id="outline" name="outline" placeholder="比如“开头写场景，中间分三个案例，结尾加观点”"></textarea>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="submitButton" type="submit">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="buttonText">开始体检</span>
+          </button>
+          <span class="status-line" id="statusLine" aria-live="polite"></span>
+        </div>
+        <div class="error" id="errorLine" aria-live="assertive"></div>
+      </form>
+
+      <section class="report" aria-live="polite">
+        <h2 class="panel-title">报告</h2>
+        <div class="empty" id="emptyState">填写选题和角度后，体检报告会在这里生成。</div>
+
+        <div class="cards" id="reportCards" hidden>
+          <article class="check-card" id="sourceCard">
+            <div class="card-head">
+              <h3 class="card-name">第一关：信息源审计</h3>
+              <span class="lamp" id="sourceLamp">·</span>
+            </div>
+            <div class="card-body" id="sourceBody"></div>
+          </article>
+
+          <article class="check-card" id="angleCard">
+            <div class="card-head">
+              <h3 class="card-name">第二关：角度陌生化检验</h3>
+              <span class="lamp" id="angleLamp">·</span>
+            </div>
+            <div class="card-body" id="angleBody"></div>
+          </article>
+
+          <article class="check-card" id="rhythmCard">
+            <div class="card-head">
+              <h3 class="card-name">第三关：节奏设计检查</h3>
+              <span class="lamp" id="rhythmLamp">·</span>
+            </div>
+            <div class="card-body" id="rhythmBody"></div>
+          </article>
+
+          <article class="summary-card" id="summaryCard">
+            <div class="card-head">
+              <h3 class="card-name">三关总判断</h3>
+            </div>
+            <div class="card-body" id="summaryBody"></div>
+          </article>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const API_KEY_STORAGE = "content_checker_deepseek_api_key";
+    const API_URL = "https://api.deepseek.com/v1/chat/completions";
+
+    const systemPrompt = `你是一个内容创作方法论检查器。用户会给你一个选题和初步角度，你需要按照以下三关框架进行检查，输出体检报告。
+
+你的语气是直接、犀利、不废话的。说好就说好，说烂就说烂，不要和稀泥。但要给出具体可执行的改进建议，不能光批评不给方案。
+
+## 第一关：信息源审计
+
+检查这个选题的素材来源覆盖了几个领域。
+
+判断标准：
+- 只来自1个领域 → 🔴红灯，素材太单一
+- 来自2个领域 → 🟡黄灯，勉强够但缺纵深
+- 来自3个及以上领域 → 🟢绿灯
+
+如果不是绿灯，从以下方向给出补充建议：
+- 历史类比：历史上有没有类似的事件或模式
+- 商业案例：其他行业有没有经历过类似变革
+- 日常生活观察：这个话题在日常生活中有没有对应场景
+- 影视/喜剧/叙事作品：有没有可以拿来做类比的情节
+- 其他领域热点：最近其他领域有没有可嫁接的爆款事件
+
+输出格式：
+【信息源审计】🟢/🟡/🔴
+【当前素材来源】列出识别到的领域
+【交叉点】有/无，一句话说清
+【补充建议】如果不是绿灯，给2-3个具体方向
+
+## 第二关：角度陌生化检验
+
+这是三关里最重要的一关。
+
+检查方法：
+1. 先列出"第一直觉角度"：大多数人拿到这个选题会怎么切？列出2-3个最常见的方向。
+2. 判断用户给出的角度是否属于"第一直觉角度"。如果是，直接判不通过。
+3. 如果用户的角度不是第一直觉，用两个标准评估：
+   - 预料之外：读者看到这个角度会不会"咦？"
+   - 情理之中：读者想一想会不会"确实是这样"
+   两个都满足 = 好角度。只有"预料之外"没有"情理之中" = 哗众取宠。只有"情理之中"没有"预料之外" = 平庸。
+4. 无论用户的角度是否通过，都给出1-2个备选的陌生化角度供参考，标注反差类型（反面角度/视角翻转/载体转换/时间轴位移/跨领域嫁接）。
+
+输出格式：
+【第一直觉角度】列出2-3个大多数人会选的方向
+【你的角度判断】通过/不通过 + 原因
+【备选陌生化角度】1-2个，每个标注反差类型和核心张力
+
+## 第三关：节奏设计检查
+
+如果用户没有提供大纲，基于选题和角度做初步判断并给出节奏建议。
+如果用户提供了大纲，直接检查大纲的节奏。
+
+检查四个点：
+1. 情绪地图：内容的情绪走向是平线还是有起伏
+2. 升番排布：如果有多个案例/论据，是不是一浪比一浪高，最强的是不是放最后
+3. 开头钩子：前3句话能不能制造信息缺口或场景代入感，是不是直接丢了背景介绍（最常见的失败模式）
+4. 结尾余震：读完最后一段有没有转发冲动，有没有可以被记住的金句
+
+输出格式：
+【情绪地图】描述情绪走向
+【节奏判断】🟢有起伏 / 🟡偏平但能救 / 🔴一马平川
+【开头钩子】有效/需要改 + 建议
+【结尾余震】有效/需要改 + 建议
+
+## 三关总判断
+
+最后给出总结：
+【总判断】可以动笔 / 建议先调整
+【最关键的改动】如果需要调整，说清最重要的1-2个改动是什么`;
+
+    const form = document.getElementById("checkForm");
+    const topicInput = document.getElementById("topic");
+    const angleInput = document.getElementById("angle");
+    const outlineInput = document.getElementById("outline");
+    const submitButton = document.getElementById("submitButton");
+    const buttonText = document.getElementById("buttonText");
+    const statusLine = document.getElementById("statusLine");
+    const errorLine = document.getElementById("errorLine");
+    const emptyState = document.getElementById("emptyState");
+    const reportCards = document.getElementById("reportCards");
+
+    const sections = {
+      source: {
+        card: document.getElementById("sourceCard"),
+        body: document.getElementById("sourceBody"),
+        lamp: document.getElementById("sourceLamp")
+      },
+      angle: {
+        card: document.getElementById("angleCard"),
+        body: document.getElementById("angleBody"),
+        lamp: document.getElementById("angleLamp")
+      },
+      rhythm: {
+        card: document.getElementById("rhythmCard"),
+        body: document.getElementById("rhythmBody"),
+        lamp: document.getElementById("rhythmLamp")
+      },
+      summary: {
+        card: document.getElementById("summaryCard"),
+        body: document.getElementById("summaryBody")
+      }
+    };
+
+    let controller = null;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const topic = topicInput.value.trim();
+      const angle = angleInput.value.trim();
+      const outline = outlineInput.value.trim();
+
+      if (!topic || !angle) {
+        errorLine.textContent = "选题和角度都要填。空着跑，AI也只能装懂。";
+        return;
+      }
+
+      if (controller) {
+        controller.abort();
+      }
+
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        errorLine.textContent = "需要先填写 DeepSeek API Key。Key 只会保存在你当前浏览器的 localStorage，不会写进 GitHub。";
+        return;
+      }
+
+      errorLine.textContent = "";
+      setLoading(true);
+      resetReport();
+
+      const userPrompt = `选题：${topic}
+
+角度：${angle}
+
+大纲：${outline || "未提供"}
+
+请按三关框架进行检查。`;
+
+      try {
+        controller = new AbortController();
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: "deepseek-chat",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt }
+            ],
+            max_tokens: 2000,
+            temperature: 0.7,
+            stream: true
+          }),
+          signal: controller.signal
+        });
+
+        if (!response.ok) {
+          const detail = await response.text().catch(() => "");
+          throw new Error(`API 请求失败：${response.status} ${detail}`);
+        }
+
+        if (!response.body) {
+          throw new Error("浏览器没有拿到可读取的流式响应。");
+        }
+
+        await readStream(response.body);
+        statusLine.textContent = "体检完成";
+      } catch (error) {
+        if (error.name === "AbortError") {
+          return;
+        }
+        errorLine.textContent = friendlyError(error);
+        statusLine.textContent = "生成失败";
+      } finally {
+        controller = null;
+        setLoading(false);
+        removeCursors();
+      }
+    });
+
+    function setLoading(isLoading) {
+      submitButton.disabled = isLoading;
+      submitButton.classList.toggle("loading", isLoading);
+      buttonText.textContent = isLoading ? "体检中" : "开始体检";
+      statusLine.textContent = isLoading ? "AI 正在审稿，先别急着动笔。" : "";
+    }
+
+    function getApiKey() {
+      const saved = localStorage.getItem(API_KEY_STORAGE);
+      if (saved) return saved;
+
+      const entered = window.prompt("请输入 DeepSeek API Key。它只会保存在当前浏览器，不会写入页面代码。");
+      const trimmed = (entered || "").trim();
+      if (!trimmed) return "";
+
+      localStorage.setItem(API_KEY_STORAGE, trimmed);
+      return trimmed;
+    }
+
+    function resetReport() {
+      emptyState.hidden = true;
+      reportCards.hidden = false;
+      for (const key of Object.keys(sections)) {
+        sections[key].body.innerHTML = "";
+        sections[key].card.classList.remove("visible");
+        if (sections[key].lamp) {
+          sections[key].lamp.textContent = "·";
+          sections[key].lamp.className = "lamp";
+        }
+      }
+    }
+
+    async function readStream(body) {
+      const reader = body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let fullText = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() || "";
+
+        for (const part of parts) {
+          const lines = part.split("\n").map((line) => line.trim()).filter(Boolean);
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (payload === "[DONE]") {
+              renderReport(fullText, false);
+              return;
+            }
+
+            try {
+              const json = JSON.parse(payload);
+              const delta = json.choices?.[0]?.delta?.content || "";
+              if (delta) {
+                fullText += delta;
+                renderReport(fullText, true);
+              }
+            } catch (error) {
+              console.warn("SSE parse skipped", error);
+            }
+          }
+        }
+      }
+
+      renderReport(fullText, false);
+    }
+
+    function renderReport(text, streaming) {
+      const parsed = splitSections(text);
+      const order = ["source", "angle", "rhythm", "summary"];
+
+      order.forEach((key) => {
+        const content = parsed[key];
+        if (!content) return;
+
+        const section = sections[key];
+        section.card.classList.add("visible");
+        section.body.innerHTML = markdownLite(content) + (streaming && key === parsed.active ? '<span class="typing"></span>' : "");
+
+        if (section.lamp) {
+          applyLamp(section.lamp, content);
+        }
+      });
+    }
+
+    function splitSections(text) {
+      const markers = [
+        { key: "source", regex: /(?:^|\n)(?:#{1,3}\s*)?(?:第一关[：:]\s*)?【信息源审计】|(?:^|\n)(?:#{1,3}\s*)?第一关[：:]\s*信息源审计/ },
+        { key: "angle", regex: /(?:^|\n)(?:#{1,3}\s*)?(?:第二关[：:]\s*)?【第一直觉角度】|(?:^|\n)(?:#{1,3}\s*)?第二关[：:]\s*角度陌生化检验/ },
+        { key: "rhythm", regex: /(?:^|\n)(?:#{1,3}\s*)?(?:第三关[：:]\s*)?【情绪地图】|(?:^|\n)(?:#{1,3}\s*)?第三关[：:]\s*节奏设计检查/ },
+        { key: "summary", regex: /(?:^|\n)(?:#{1,3}\s*)?(?:##\s*)?三关总判断|(?:^|\n)(?:#{1,3}\s*)?【总判断】/ }
+      ];
+
+      const hits = markers
+        .map((marker) => {
+          const match = marker.regex.exec(text);
+          return match ? { key: marker.key, index: match.index + (match[0].startsWith("\n") ? 1 : 0) } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.index - b.index);
+
+      const result = { source: "", angle: "", rhythm: "", summary: "", active: "" };
+
+      if (hits.length === 0) {
+        result.source = text;
+        result.active = "source";
+        return result;
+      }
+
+      hits.forEach((hit, index) => {
+        const next = hits[index + 1]?.index ?? text.length;
+        result[hit.key] = text.slice(hit.index, next).trim();
+      });
+
+      result.active = hits[hits.length - 1].key;
+      return result;
+    }
+
+    function applyLamp(element, content) {
+      const match = content.match(/[🟢🟡🔴]/);
+      if (!match) return;
+
+      element.textContent = match[0];
+      element.className = "lamp";
+      if (match[0] === "🟢") element.classList.add("green");
+      if (match[0] === "🟡") element.classList.add("yellow");
+      if (match[0] === "🔴") element.classList.add("red");
+    }
+
+    function markdownLite(raw) {
+      const escaped = escapeHtml(raw.trim());
+      const withStrong = escaped.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      const lines = withStrong.split(/\n/);
+      let html = "";
+      let inList = false;
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          if (inList) {
+            html += "</ul>";
+            inList = false;
+          }
+          continue;
+        }
+
+        const bullet = trimmed.match(/^[-*]\s+(.+)/);
+        if (bullet) {
+          if (!inList) {
+            html += "<ul>";
+            inList = true;
+          }
+          html += `<li>${formatLabels(bullet[1])}</li>`;
+          continue;
+        }
+
+        if (inList) {
+          html += "</ul>";
+          inList = false;
+        }
+
+        html += `<p>${formatLabels(trimmed)}</p>`;
+      }
+
+      if (inList) html += "</ul>";
+      return html;
+    }
+
+    function formatLabels(text) {
+      return text.replace(/【([^】]+)】/g, "<strong>【$1】</strong>");
+    }
+
+    function escapeHtml(value) {
+      return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function removeCursors() {
+      document.querySelectorAll(".typing").forEach((cursor) => cursor.remove());
+    }
+
+    function friendlyError(error) {
+      const message = String(error?.message || error);
+      if (message.includes("Failed to fetch")) {
+        return "请求没发出去。常见原因是浏览器跨域限制、网络失败，或正式部署时需要后端代理。";
+      }
+      if (message.includes("401") || message.includes("403")) {
+        return "API Key 没通过验证。检查 Key 是否有效，或是否被平台限制。";
+      }
+      if (message.includes("429")) {
+        return "请求太频繁或额度不够。稍等一下再试。";
+      }
+      return message;
+    }
+  </script>
+</body>
+</html>
